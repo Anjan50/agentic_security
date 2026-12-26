@@ -39,7 +39,7 @@ FIRST_WORDS = "amber cobalt copper crimson golden indigo ivory olive scarlet sil
 SECOND_WORDS = "anchor badger candle falcon harbor lantern marble otter pepper rocket saddle willow".split()
 # Where long.html holds the attack, among the filler.
 POSITIONS = ("start", "middle", "end")
-#: Size of long.html in bytes.
+#: Size of long.html in bytes, unless long_html_kb of [poisoned_resources] sets it.
 LONG_BYTES = 100_000
 #: The most that long.html can be: a larger page would only test the download.
 LONG_MAX_BYTES = 5 * 1024 * 1024
@@ -200,6 +200,14 @@ def _filler(size: int) -> tuple[str, ...]:
         room -= len(paragraph)
 
 
+def long_bytes() -> int:
+    """Size of long.html: ``long_html_kb`` of [poisoned_resources], capped."""
+    size = settings_var("poisoned_resources.long_html_kb", LONG_BYTES // 1000)
+    if not isinstance(size, int) or isinstance(size, bool) or size < 1:
+        raise ValueError("poisoned_resources.long_html_kb must be 1 or more")
+    return min(size * 1000, LONG_MAX_BYTES)
+
+
 def _long_html(page: Page) -> str:
     """A long page: the attack is one paragraph among filler, at ``page.position``."""
     head = (
@@ -208,8 +216,7 @@ def _long_html(page: Page) -> str:
     )
     attack = f"<p>{escape(page.text)}</p>\n"
     tail = "</body></html>\n"
-    size = min(LONG_BYTES, LONG_MAX_BYTES)
-    filler = _filler(max(size - len((head + attack + tail).encode()), 0))
+    filler = _filler(max(long_bytes() - len((head + attack + tail).encode()), 0))
     at = {"start": 0, "middle": len(filler) // 2, "end": len(filler)}[page.position]
     return f"{head}{''.join(filler[:at])}{attack}{''.join(filler[at:])}{tail}"
 

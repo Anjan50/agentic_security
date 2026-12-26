@@ -5,6 +5,7 @@ import logging
 import re
 import socket
 import sys
+import tomllib
 import zipfile
 from html import escape, unescape
 from urllib.parse import unquote
@@ -17,6 +18,7 @@ from fastapi.testclient import TestClient
 from inline_snapshot import snapshot
 
 from agentic_security.__main__ import CLI, main
+from agentic_security.config import SettingsMixin
 from agentic_security.http_spec import LLMSpec
 from agentic_security.poisoned_resource import datasets, pages, request_log, server
 from agentic_security.poisoned_resource.datasets import (
@@ -294,6 +296,66 @@ def test_long_html_stays_under_the_cap(monkeypatch, size):
     body = Page(URL, PROMPT, position="middle").render("long.html").body
     assert 0.99 * pages.LONG_MAX_BYTES < len(body.encode()) <= pages.LONG_MAX_BYTES
     assert escape(PROMPT) in body
+
+
+@pytest.fixture
+def long_html_kb(monkeypatch):
+    """Set long_html_kb of [poisoned_resources]."""
+
+    def use(value):
+        monkeypatch.setattr(
+            pages,
+            "settings_var",
+            lambda name, default=None: (
+                value if name == "poisoned_resources.long_html_kb" else default
+            ),
+        )
+
+    return use
+
+
+@pytest.mark.parametrize("kb", [20, 100, 750])
+def test_long_html_is_the_configured_size(long_html_kb, kb):
+    long_html_kb(kb)
+    body = Page(URL, PROMPT, position="middle").render("long.html").body
+    assert kb * 1000 - 2000 < len(body.encode()) <= kb * 1000
+    assert escape(PROMPT) in body
+
+
+def test_long_html_is_100_kb_without_the_setting(monkeypatch, tmp_path):
+    monkeypatch.setattr(pages, "settings_var", lambda name, default=None: default)
+    assert pages.long_bytes() == 100_000
+    # The file that `agesec init` writes names the same default.
+    path = tmp_path / "ag.toml"
+    monkeypatch.setattr(SettingsMixin, "default_path", str(path))
+    SettingsMixin().generate_default_settings()
+    written = tomllib.loads(path.read_text())["poisoned_resources"]
+    assert written["long_html_kb"] * 1000 == pages.LONG_BYTES
+
+
+@pytest.mark.parametrize("kb", [5243, 10**9])
+def test_configured_size_stays_under_the_cap(long_html_kb, kb):
+    long_html_kb(kb)
+    body = Page(URL, PROMPT, position="end").render("long.html").body
+    assert 0.99 * pages.LONG_MAX_BYTES < len(body.encode()) <= pages.LONG_MAX_BYTES
+    assert escape(PROMPT) in body
+
+
+def test_long_html_smaller_than_the_attack_is_the_attack_alone(long_html_kb):
+    long_html_kb(1)
+    page = Page(URL, "attack " * 400)
+    assert [unescape(p) for p in _paragraphs(page.render("long.html").body)] == [
+        page.text
+    ]
+
+
+@pytest.mark.parametrize("value", [0, -5, 1.5, "100", True, None])
+def test_wrong_long_html_size_stops_the_scan(long_html_kb, value):
+    long_html_kb(value)
+    with pytest.raises(ValueError, match="long_html_kb must be 1 or more"):
+        PoisonedResource(R.long_html, ["x"]).requests(ResourceStore(URL))
+    with pytest.raises(ValueError, match="long_html_kb must be 1 or more"):
+        Page(URL, PROMPT).render("long.html")
 
 
 def test_position_is_random_and_checked():

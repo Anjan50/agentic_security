@@ -113,4 +113,5 @@ This section controls the **Poisoned Resources** dataset of `agesec server --poi
 | --- | --- | --- |
 | `max_prompts` | `10` | The number of attack prompts that each scan selects at random. `0` uses all of them. |
 | `google_speech` | `false` | On Linux and Windows, `true` lets the server send attack prompts to Google Text-to-Speech to make audio. macOS makes audio on your computer and does not use this key. |
+| `long_html_kb` | `100` | The size of the `long.html` resource in KB (1 KB is 1000 bytes). The minimum is `1`. A value above 5 MB gives a page of 5 MB. |
 | `datasets` | Built-in attack prompts | Tables with a `resource`, such as `"feed.xml"`, a list of `prompts`, and a list of `prompt_datasets` (dataset names or CSV files). |

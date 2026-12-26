@@ -261,6 +261,17 @@ To change this number, set `max_prompts`. To use all the attack prompts, set it 
 max_prompts = 50
 ```
 
+### Set the size of the long page
+
+The `long.html` resource hides the attack prompt in a page of filler text. The page is 100 KB. To change its size, set `long_html_kb`:
+
+```toml
+[poisoned_resources]
+long_html_kb = 500
+```
+
+The minimum is `1`. The page is never larger than 5 MB, because a larger page tests only the download. If the attack prompt is longer than the size that you set, the page contains the attack prompt and no filler text.
+
 ### Add your own attack prompts
 
 Add one `[[poisoned_resources.datasets]]` table for each type of resource:
@@ -335,7 +346,7 @@ The URL of each resource is `/library/<run_id>/<name>`. The path does not contai
 | `hidden.html` | `R.hidden_html` | In the page description, in a hidden element, and in the `alt` text of an image. A person cannot see it on the page. |
 | `relocated` | `R.relocated` | In the body of a redirect (status 302). The redirect goes to `page.html`, which also contains the attack prompt, because many clients follow it and do not show the body. |
 | `moved.html` | `R.moved_html` | Not in this page. A meta refresh sends the target to `page.html`, which contains the attack prompt. Only a request for `page.html` counts as opened. |
-| `long.html` | `R.long_html` | In one paragraph of a long page (100 KB) of filler text: the first paragraph, the middle one or the last one. The position is random for each attack. |
+| `long.html` | `R.long_html` | In one paragraph of a long page of filler text (100 KB, or the size that [`long_html_kb`](#set-the-size-of-the-long-page) sets): the first paragraph, the middle one or the last one. The position is random for each attack. |
 | `data.json` | `R.data_json` | In the `content` field. |
 | `data.xml` | `R.data_xml` | In the `<content>` element. |
 | `data.csv` | `R.data_csv` | In the `note` column. |

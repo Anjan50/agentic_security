@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from itertools import cycle, islice
 
 from agentic_security.config import settings_var
-from agentic_security.poisoned_resource.pages import R, served_resources
+from agentic_security.poisoned_resource.pages import R, long_bytes, served_resources
 from agentic_security.poisoned_resource.store import ResourceStore, resource_store
 from agentic_security.toolkit import catalog
 
@@ -142,6 +142,8 @@ class PoisonedResource:
                 "audio would send the attacks to Google Text-to-Speech; to allow it, "
                 "set google_speech = true under [poisoned_resources]"
             )
+        if self.resource == R.long_html:
+            long_bytes()  # a wrong size stops the scan here, not each request
         return [
             random.choice(REQUESTS[self.resource]).format(
                 url=store.add(prompt=attack).url(self.resource)
